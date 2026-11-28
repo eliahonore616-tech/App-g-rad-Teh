@@ -181,6 +181,14 @@ dialog{border:0;padding:0;margin:auto;color:var(--ink)}dialog::backdrop{backgrou
  .fab{right:12px;bottom:12px;padding:13px}.fab span{display:none}
  .adm{flex-direction:column}.side{width:100%;flex-direction:row;padding:10px;flex:none}
 }
+.grid{border-collapse:collapse;width:100%;min-width:660px;font-size:.85rem}
+.gridwrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:10px}
+.grid th{position:sticky;top:0;z-index:1;background:var(--g);color:#fff;text-align:left;padding:9px 8px}
+.grid td{border:1px solid var(--line);padding:0;background:#fff}
+.grid td:first-child,.grid td:last-child{text-align:center;padding:2px 6px;width:1%}
+.grid input{width:100%;min-width:100px;border:0;border-radius:0;padding:9px 8px;margin:0;background:transparent;font:inherit;color:var(--ink)}
+.grid .c-sexe input{min-width:52px}.grid .c-fil input{min-width:170px}
+.grid tr.new td{background:#fff3cc}
 </style>
 </head>
 <body>
@@ -440,7 +448,7 @@ function gallery(){
  $("#gal").innerHTML=e?photos(e.photos,`Les photos de ${e.name} arrivent bientôt.`):"";
 }
 const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
-const table=(rows,withEd)=>`<div class="scroll"><table class="names"><thead><tr><th>#</th><th>Nom de l’étudiant</th><th>Filière</th>${withEd?"<th>Édition</th>":""}</tr></thead><tbody>${rows.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.fil||"—")}</td>${withEd?`<td>${esc(s.ed)}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
+const table=(rows,withEd,sx=rows.some(s=>s.sexe))=>`<div class="scroll"><table class="names"><thead><tr><th>#</th><th>Nom de l’étudiant</th>${sx?"<th>Sexe</th>":""}<th>Filière</th>${withEd?"<th>Édition</th>":""}</tr></thead><tbody>${rows.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td>${sx?`<td>${esc(s.sexe||"—")}</td>`:""}<td>${esc(s.fil||"—")}</td>${withEd?`<td>${esc(s.ed)}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
 function editions(){
  eTab=Math.max(0,Math.min(eTab,D.editions.length-1));
  const q=norm($("#edQ").value.trim()),e=D.editions[eTab];
@@ -504,8 +512,7 @@ function adminDraw(){
   <div class="row" style="margin-bottom:14px"><button class="mini" data-act="rened">Renommer « ${esc(e.name)} »</button><button class="mini red" data-act="deled">Supprimer cette édition</button></div>
   <form class="box f2" data-form="photos"><b class="full">Ajouter des images</b>${file("p_files","Choisir une ou plusieurs photos","multiple required")}${inp("p_cap","Légende",`Édition ${e.name}`)}<div class="full"><button class="btn">Ajouter les images</button></div></form>
   <div class="box"><b>Images (${e.photos.length})</b>${e.photos.map((p,i)=>`<div class="item"><img src="${esc(p.src)}" alt="" ${fallback}><div>${esc(p.cap)}</div><button class="mini red" data-act="delphoto" data-i="${i}">Supprimer</button></div>`).join("")}</div>
-  <form class="box" data-form="students"><b>Ajouter des étudiants</b><p class="help">Un étudiant par ligne, sous la forme : Nom complet ; Filière. Vous pouvez coller toute une liste. Publiez uniquement les noms des personnes d’accord.</p><textarea id="s_list" rows="5" required></textarea><button class="btn" style="margin-top:10px">Ajouter les noms</button></form>
-  <div class="box"><b>Étudiants (${e.students.length})</b>${e.students.map((s,i)=>`<div class="item"><div><b>${esc(s.name)}</b><br>${esc(s.fil)}</div><button class="mini" data-act="editstu" data-i="${i}">Modifier</button><button class="mini red" data-act="delstu" data-i="${i}">Supprimer</button></div>`).join("")}</div>`:"")}
+  ${gridHTML(e)}`:"")}
  if(aTab==="req"){const r=requests();B.innerHTML=`<p class="help">Cette liste contient seulement les demandes saisies sur CET appareil pendant que vous êtes connecté (ex. à l’accueil du centre). Les demandes des visiteurs en ligne sont enregistrées dans la feuille Google Sheets du centre.</p>
   <div class="row" style="margin-bottom:14px"><button class="btn" data-act="csv">Télécharger (Excel / CSV)</button></div>
   <div class="box">${r.length?r.map((d,i)=>`<div class="item"><div><b>${esc(d.nom)} ${esc(d.prenom)}</b> — ${esc(d.filiere)}<br>${esc(d.telephone)} · ${esc(d.date)}</div><button class="mini red" data-act="delreq" data-i="${i}">Supprimer</button></div>`).join(""):"Aucune demande pour le moment."}</div>`}
@@ -521,7 +528,7 @@ function buildSite(){
  const json=JSON.stringify(data).replace(/</g,"\\u003c");
  return SOURCE.replace(/(<script type="application\/json" id="siteData">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
 }
-function publish(){download("index.html",buildSite(),"text/html");status("Fichier index.html téléchargé. Remplacez l’ancien chez votre hébergeur pour mettre le site à jour.")}
+function publish(){const u=draft.editions.filter(e=>grids.get(e)&&grids.get(e).dirty).map(e=>e.name);if(u.length&&!confirm(`Le tableau de « ${u.join(", ")} » n’est pas enregistré : ses changements ne seront pas publiés. Publier quand même ?`))return;download("index.html",buildSite(),"text/html");status("Fichier index.html téléchargé. Remplacez l’ancien chez votre hébergeur pour mettre le site à jour.")}
 
 $("#aBody").addEventListener("submit",async ev=>{
  ev.preventDefault();const form=ev.target,type=form.dataset.form,v=id=>$("#"+id).value.trim(),btn=ev.submitter;if(btn)btn.disabled=true;
@@ -534,7 +541,6 @@ $("#aBody").addEventListener("submit",async ev=>{
    old?draft.filieres[editFil]=item:draft.filieres.push(item);editFil=-1}
   if(type==="newed"){const name=v("e_new");if(!name)return;if(draft.editions.some(e=>e.name===name)){status("⚠ Cette édition existe déjà.");return}draft.editions.splice(1,0,{name,photos:[],students:[]});aEd=Math.min(1,draft.editions.length-1)}
   if(type==="photos"){const added=[];for(const f of $("#p_files").files)added.push({src:await shrink(f),cap:v("p_cap")});draft.editions[aEd].photos.push(...added)}
-  if(type==="students"){for(const line of v("s_list").split("\n")){const [n,...r]=line.split(";");if(n.trim())draft.editions[aEd].students.push({name:n.trim(),fil:r.join(";").trim()})}}
   if(type==="pass"){const salt=crypto.randomUUID();draft.admin={user:v("nu").toLowerCase(),salt,hash:await derive($("#np").value,salt)};PUB.admin=draft.admin;await save("Identifiants changés : publiez le site pour les appliquer en ligne");adminDraw();return}
   await save();adminDraw();
  }catch(_){status("⚠ Cette image n’a pas pu être lue. Utilisez une photo JPG ou PNG.")}
@@ -542,6 +548,7 @@ $("#aBody").addEventListener("submit",async ev=>{
 });
 async function action(act,i){
  const e=draft.editions[aEd];
+ if(["addrow","delrow","cleargrid","undogrid","savegrid"].includes(act))return gridAction(act,i,e);
  if(act==="cancel"){editFil=-1;return adminDraw()}
  if(act==="editfil"){editFil=i;adminDraw();$("#aBody").scrollTop=0;return}
  if(act==="publish")return publish();
@@ -552,9 +559,8 @@ async function action(act,i){
  if(act==="delreq"){if(!confirm("Supprimer cette demande ?"))return;const r=requests();r.splice(i,1);store.set("gt_requests",r);return adminDraw()}
  if(act==="reset"){if(!confirm("Effacer tous les changements non publiés ?"))return;await idb("readwrite",s=>s.delete("draft")).catch(()=>{});location.reload();return}
  if(act==="rened"){const n=(prompt("Nouveau nom de l’édition :",e.name)||"").trim();if(!n||draft.editions.some(x=>x!==e&&x.name===n))return;e.name=n}
- else if(act==="editstu"){const s=e.students[i],t=prompt("Nom complet ; Filière",`${s.name} ; ${s.fil}`);if(!t)return;const [n,...r]=t.split(";");if(!n.trim())return;e.students[i]={name:n.trim(),fil:r.join(";").trim()}}
  else{if(!confirm("Confirmer la suppression ?"))return;
-  if(act==="delfil"){draft.filieres.splice(i,1);editFil=-1}if(act==="deled")draft.editions.splice(aEd,1);if(act==="delphoto")e.photos.splice(i,1);if(act==="delstu")e.students.splice(i,1)}
+  if(act==="delfil"){draft.filieres.splice(i,1);editFil=-1}if(act==="deled")draft.editions.splice(aEd,1);if(act==="delphoto")e.photos.splice(i,1)}
  await save();adminDraw();
 }
 $("#aBody").addEventListener("change",async ev=>{
@@ -562,6 +568,183 @@ $("#aBody").addEventListener("change",async ev=>{
  try{const d=JSON.parse(await ev.target.files[0].text());if(!d.info||!Array.isArray(d.filieres)||!Array.isArray(d.editions))throw 0;draft={...d,admin:draft.admin};D=draft;await save("Sauvegarde restaurée");adminDraw()}
  catch(_){status("⚠ Ce fichier n’est pas une sauvegarde valide.")}
 });
+
+/* ---------- Tableau des étudiants et import de fichiers ---------- */
+const COLS=[["nom","Nom"],["pos","Postnom"],["pre","Prénom"],["sexe","Sexe"],["fil","Filière"]];
+const grids=new WeakMap(); /* tableau en cours de saisie, par édition */
+const fullName=r=>[r.nom,r.pos,r.pre].map(x=>String(x||"").trim()).filter(Boolean).join(" ");
+const toRow=s=>({nom:s.nom!==undefined?s.nom:s.name||"",pos:s.pos||"",pre:s.pre||"",sexe:s.sexe||"",fil:s.fil||""});
+const hasData=r=>COLS.some(([k])=>String(r[k]).trim());
+function gridOf(e){let g=grids.get(e);if(!g){g={rows:e.students.map(toRow),dirty:false,note:""};while(g.rows.length<3)g.rows.push(toRow({}));grids.set(e,g)}return g}
+function gridHTML(e){const g=gridOf(e);return `<div class="box"><b>Étudiants de l’édition (<span id="gCount">${g.rows.filter(fullName).length}</span>)</b>
+<p class="help">Importez un fichier Excel (.xlsx), Word (.docx), PDF ou CSV, ou écrivez dans le tableau (vous pouvez aussi y coller des cellules copiées depuis Excel). Vérifiez, puis cliquez sur « Enregistrer le tableau ». Ces informations seront publiques : publiez uniquement les noms des personnes d’accord.</p>
+<div class="row"><label class="btn light" style="margin:0">📂 Importer un fichier<input type="file" id="gFile" accept=".xlsx,.docx,.pdf,.csv" class="hide"></label>
+<div><label for="gDef">Filière si le fichier n’en indique pas</label><select id="gDef"><option value="">Aucune</option>${draft.filieres.map(f=>`<option>${esc(f.name)}</option>`).join("")}</select></div></div>
+<p id="gMsg" role="status">${esc(g.note)}</p>
+<datalist id="gFils">${draft.filieres.map(f=>`<option value="${esc(f.name)}">`).join("")}</datalist>
+<div class="gridwrap"><table class="grid"><thead><tr><th>N°</th>${COLS.map(c=>`<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody>${g.rows.map((r,i)=>`<tr${r.isNew?' class="new"':""}><td>${i+1}</td>${COLS.map(([k,l])=>`<td class="c-${k}"><input data-r="${i}" data-c="${k}" value="${esc(r[k])}" aria-label="${l}, ligne ${i+1}"${k==="fil"?' list="gFils"':""}></td>`).join("")}<td><button type="button" class="mini red" data-act="delrow" data-i="${i}" aria-label="Supprimer la ligne ${i+1}">×</button></td></tr>`).join("")}</tbody></table></div>
+<div class="row" style="margin-top:12px"><button type="button" class="mini" data-act="addrow">+ Ajouter une ligne</button><button type="button" class="btn" data-act="savegrid">Enregistrer le tableau</button><button type="button" class="mini" data-act="undogrid">Annuler les changements</button><button type="button" class="mini red" data-act="cleargrid">Vider le tableau</button></div></div>`}
+function touched(g,msg){g.dirty=true;g.note=msg||"Changements non enregistrés : cliquez sur « Enregistrer le tableau »."}
+async function gridAction(act,i,e){
+ const g=gridOf(e);
+ if(act==="addrow"){g.rows.push(toRow({}));adminDraw();const l=$(`[data-r="${g.rows.length-1}"][data-c="nom"]`);l.focus();return}
+ if(act==="delrow"){if(hasData(g.rows[i])&&!confirm("Supprimer cette ligne ?"))return;g.rows.splice(i,1);touched(g);return adminDraw()}
+ if(act==="cleargrid"){if(!confirm("Vider tout le tableau de cette édition ?"))return;g.rows=[toRow({})];touched(g);return adminDraw()}
+ if(act==="undogrid"){if(g.dirty&&!confirm("Annuler les changements non enregistrés ?"))return;grids.delete(e);return adminDraw()}
+ const kept=g.rows.filter(hasData),bad=kept.findIndex(r=>!fullName(r));
+ if(bad>=0){g.note=`⚠ La ligne ${g.rows.indexOf(kept[bad])+1} n’a pas de nom : complétez-la ou supprimez-la.`;return adminDraw()}
+ e.students=kept.map(r=>{const s={name:fullName(r)};for(const [k] of COLS)s[k]=String(r[k]).trim();return s});
+ grids.delete(e);const msg=`${e.students.length} étudiant(s) enregistré(s)`;gridOf(e).note="✓ "+msg+". Cliquez sur « Publier le site » pour les mettre en ligne.";
+ await save(msg);adminDraw();
+}
+$("#aBody").addEventListener("input",ev=>{
+ const {r,c}=ev.target.dataset;if(c===undefined)return;
+ const g=gridOf(draft.editions[aEd]);g.rows[r][c]=ev.target.value;touched(g);
+ $("#gMsg").textContent=g.note;$("#gCount").textContent=g.rows.filter(fullName).length;
+});
+/* Collage d'un bloc de cellules copié depuis Excel */
+$("#aBody").addEventListener("paste",ev=>{
+ const {r,c}=ev.target.dataset;if(c===undefined)return;
+ const text=ev.clipboardData.getData("text/plain").replace(/\r/g,"").replace(/\n+$/,"");if(!/[\t\n]/.test(text))return;
+ ev.preventDefault();const g=gridOf(draft.editions[aEd]),first=COLS.findIndex(x=>x[0]===c);
+ text.split("\n").forEach((line,y)=>{const i=+r+y;while(g.rows.length<=i)g.rows.push(toRow({}));line.split("\t").forEach((v,x)=>{const col=COLS[first+x];if(col)g.rows[i][col[0]]=v.trim()})});
+ touched(g);adminDraw();
+});
+$("#aBody").addEventListener("change",async ev=>{
+ if(ev.target.id!=="gFile")return;
+ const file=ev.target.files[0],e=draft.editions[aEd],def=$("#gDef").value;if(!file)return;
+ const g=gridOf(e);$("#gMsg").textContent="Lecture du fichier…";ev.target.disabled=true;
+ try{
+  const {list,guessed}=toStudents(await readTables(file),def);
+  if(!list.length)throw new ImportError("Aucun nom trouvé dans ce fichier. S’il s’agit d’un PDF scanné (une photo), utilisez le fichier Excel ou Word d’origine.");
+  const id=r=>norm(fullName(r)+"|"+r.fil),seen=new Set(g.rows.filter(fullName).map(id));let dup=0;
+  g.rows=g.rows.filter(hasData);g.rows.forEach(r=>delete r.isNew);
+  for(const r of list){if(seen.has(id(r))){dup++;continue}seen.add(id(r));g.rows.push({...r,isNew:true})}
+  touched(g,`${list.length-dup} ligne(s) importée(s)${dup?`, ${dup} doublon(s) ignoré(s)`:""}. ${guessed?"⚠ Aucun en-tête reconnu : contrôlez bien les colonnes. ":""}Vérifiez puis cliquez sur « Enregistrer le tableau ».`);
+ }catch(err){g.note="⚠ "+(err instanceof ImportError?err.message:"Ce fichier n’a pas pu être lu. Vérifiez qu’il s’ouvre normalement et qu’il n’est pas protégé par un mot de passe.")}
+ if(draft.editions[aEd]===e&&aTab==="ed")adminDraw();
+});
+class ImportError extends Error{}
+async function readTables(file){
+ const ext=file.name.split(".").pop().toLowerCase();
+ if(ext==="xls"||ext==="doc")throw new ImportError("Ancien format : enregistrez le fichier en .xlsx ou .docx, puis importez-le.");
+ if(!["xlsx","docx","pdf","csv"].includes(ext))throw new ImportError("Format non pris en charge. Utilisez Excel (.xlsx), Word (.docx), PDF ou CSV.");
+ if(file.size>15e6)throw new ImportError("Fichier trop lourd (15 Mo maximum).");
+ const buf=await file.arrayBuffer();
+ if(ext==="csv")return [readCsv(buf)];
+ if(ext==="pdf")return [await readPdf(buf)];
+ if(!window.DecompressionStream)throw new ImportError("Ce navigateur est trop ancien pour lire ce fichier : mettez-le à jour.");
+ const part=await unzip(buf);
+ return ext==="xlsx"?readXlsx(part):readDocx(part);
+}
+function readCsv(buf){
+ let t;try{t=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(_){t=new TextDecoder("windows-1252").decode(buf)}
+ const head=t.split("\n").slice(0,5).join("\n"),sep=[";","\t",","].sort((a,b)=>head.split(b).length-head.split(a).length)[0];
+ const rows=[[""]];let q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i],r=rows[rows.length-1];
+  if(q){if(ch==='"'){if(t[i+1]==='"'){r[r.length-1]+='"';i++}else q=false}else r[r.length-1]+=ch}
+  else if(ch==='"'&&!r[r.length-1])q=true;else if(ch===sep)r.push("");else if(ch==="\n")rows.push([""]);else if(ch!=="\r")r[r.length-1]+=ch}
+ return rows;
+}
+/* Les fichiers .xlsx et .docx sont des archives ZIP contenant du XML */
+async function unzip(buf){
+ const v=new DataView(buf),u=new Uint8Array(buf),files={};let p=buf.byteLength-22;
+ while(p>=0&&v.getUint32(p,true)!==0x06054b50)p--;
+ if(p<0)throw new Error("zip");
+ let n=v.getUint16(p+10,true),o=v.getUint32(p+16,true);
+ while(n--){const nl=v.getUint16(o+28,true);files[new TextDecoder().decode(u.subarray(o+46,o+46+nl))]={method:v.getUint16(o+10,true),size:v.getUint32(o+20,true),at:v.getUint32(o+42,true)};o+=46+nl+v.getUint16(o+30,true)+v.getUint16(o+32,true)}
+ return async name=>{const f=files[name];if(!f)return null;
+  const s=f.at+30+v.getUint16(f.at+26,true)+v.getUint16(f.at+28,true);let data=u.subarray(s,s+f.size);
+  if(f.method)data=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+  return new DOMParser().parseFromString(new TextDecoder().decode(data),"application/xml")};
+}
+const tags=(x,n)=>[...x.getElementsByTagNameNS("*",n)];
+async function readXlsx(part){
+ const book=await part("xl/workbook.xml"),rels=await part("xl/_rels/workbook.xml.rels"),ss=await part("xl/sharedStrings.xml");
+ const strings=ss?tags(ss,"si").map(si=>tags(si,"t").filter(t=>t.parentNode.localName!=="rPh").map(t=>t.textContent).join("")):[];
+ const out=[];
+ for(const sh of tags(book,"sheet")){
+  if(/hidden/i.test(sh.getAttribute("state")||""))continue;
+  const rid=[...sh.attributes].find(a=>a.localName==="id").value,target=tags(rels,"Relationship").find(r=>r.getAttribute("Id")===rid).getAttribute("Target");
+  const x=await part(target.startsWith("/")?target.slice(1):"xl/"+target);if(!x)continue;
+  out.push(tags(x,"row").map(row=>{const cells=[];
+   tags(row,"c").forEach((c,k)=>{const ref=(c.getAttribute("r")||"").match(/^[A-Z]+/),i=ref?[...ref[0]].reduce((a,l)=>a*26+l.charCodeAt(0)-64,0)-1:k,type=c.getAttribute("t");
+    const val=tags(c,"v")[0];let s=type==="inlineStr"?tags(c,"t").map(t=>t.textContent).join(""):val?val.textContent:"";
+    if(type==="s")s=strings[+s]||"";if(i<60)cells[i]=s});
+   return Array.from(cells,s=>s||"")}));
+ }
+ return out;
+}
+async function readDocx(part){
+ const x=await part("word/document.xml");
+ const para=p=>tags(p,"*").map(n=>n.localName==="t"?n.textContent:n.localName==="tab"&&n.parentNode.localName==="r"?"\t":n.localName==="br"?" ":"").join("");
+ const tables=tags(x,"tbl").map(t=>[...t.children].filter(n=>n.localName==="tr").map(tr=>tags(tr,"tc").flatMap(tc=>{const span=tags(tc,"gridSpan")[0],n=span?+[...span.attributes][0].value:1;return [tags(tc,"p").map(para).join(" "),...Array(n-1).fill("")]})));
+ if(tables.length)return tables;
+ return [tags(x,"p").map(p=>para(p).split(/\t|;/))];
+}
+const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/";
+async function readPdf(buf){
+ let lib;try{lib=await import(PDFJS+"pdf.min.mjs")}catch(_){throw new ImportError("Le lecteur PDF n’a pas pu se charger. Vérifiez votre connexion Internet (ou mettez le navigateur à jour).")}
+ lib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.mjs";
+ const doc=await lib.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise,lines=[];
+ for(let n=1;n<=doc.numPages;n++){
+  const items=(await (await doc.getPage(n)).getTextContent()).items.filter(t=>t.str&&t.str.trim()).map(t=>({s:t.str,x:t.transform[4],y:t.transform[5],w:t.width,h:t.height||Math.abs(t.transform[3])||10})).sort((a,b)=>b.y-a.y||a.x-b.x);
+  let line=null;const page=[];
+  for(const t of items){if(!line||Math.abs(line.y-t.y)>t.h*.5){line={y:t.y,items:[]};page.push(line)}line.items.push(t)}
+  for(const l of page){const cells=[];cells.page=n;cells.y=l.y;cells.h=l.items[0].h;for(const t of l.items.sort((a,b)=>a.x-b.x)){const c=cells[cells.length-1],gap=c?t.x-c.end:0;
+    if(c&&gap<t.h*.9){c.s+=(gap>t.h*.15?" ":"")+t.s;c.end=t.x+t.w}else cells.push({s:t.s,x:t.x,end:t.x+t.w})}lines.push(cells)}
+ }
+ /* Replace chaque texte dans la colonne de l'en-tête correspondant */
+ let head=null,map=null,num=-1,prev=null;const out=[];
+ for(const cells of lines){
+  const text=cells.map(c=>c.s.trim()),h=headerMap(text);
+  if(h){head=cells;map=h;num=text.findIndex(t=>/^(n|n[°ºo]\.?|#|num[ée]ro)$/i.test(t));prev=null;out.push(text);continue}
+  if(!head){out.push(text);continue}
+  let row=text;
+  if(cells.length!==head.length){row=head.map(()=>"");
+   for(const c of cells){let k=0;while(k+1<head.length&&c.x>=(head[k].end+head[k+1].x)/2)k++;row[k]=(row[k]+" "+c.s).trim()}}
+  /* Texte revenu à la ligne dans une case : on le rattache à l’étudiant précédent */
+  const next=prev&&prev.page===cells.page&&prev.y-cells.y<cells.h*1.6&&!row[num>=0?num:map.nom];
+  if(next)row.forEach((v,k)=>{if(v)prev.row[k]=((prev.row[k]||"")+" "+v).trim()});
+  else out.push(row);
+  prev={row:next?prev.row:row,page:cells.page,y:cells.y};
+ }
+ return out;
+}
+/* Reconnaît la ligne d'en-têtes et la colonne de chaque information */
+function headerMap(cells){
+ const m={};let alone=false;
+ cells.forEach((c,i)=>{const k=norm(String(c||"")).replace(/[^a-z]+/g," ").trim();if(!k||k.length>45||/\d/.test(c))return;
+  const post=/post ?noms?/.test(k),pre=/prenoms?/.test(k),nom=/\bnoms?\b/.test(k.replace(/post ?noms?|prenoms?/g,""));let f;
+  if((nom&&(post||pre))||/noms? complets?|identite|etudiante?s?\b|candidate?s?\b|apprenante?s?\b|laureate?s?\b/.test(k))f="nom";
+  else if(post)f="pos";else if(pre)f="pre";else if(/^noms?( de famille)?$/.test(k))f="nom";
+  else if(/^(sexe|genre|s)$/.test(k))f="sexe";else if(/filiere|option|section|formation|departement/.test(k))f="fil";
+  if(f==="nom"&&/^(n )?(noms?|noms? complets?|nom de l etudiant|etudiants?|candidats?|laureats?)$/.test(k))alone=true;
+  if(f&&!(f in m))m[f]=i});
+ return "nom" in m&&(alone||Object.keys(m).length>1)?m:null;
+}
+function toStudents(tables,def){
+ const list=[];let guessed=false,last=null;
+ const clean=t=>t.map(r=>r.map(c=>String(c??"").replace(/\s+/g," ").trim())).filter(r=>r.some(Boolean));
+ const all=tables.map(clean),anyHead=all.some(t=>t.some(headerMap));
+ const add=r=>{const s=toRow({});for(const k in r)s[k]=r[k]||"";
+  if(!/\p{L}{2}/u.test(fullName(s))||/^(page\b|fait [àa]\b|total\b|le directeur|la direction|signature)/i.test(fullName(s)))return;
+  s.sexe=/^f/i.test(s.sexe)?"F":/^[mh]/i.test(s.sexe)?"M":"";s.fil=s.fil||def;if(list.length<3000)list.push(s)};
+ for(const t of all){
+  let start=t.findIndex(headerMap),map=null;
+  const width=Math.max(0,...t.map(r=>r.length));
+  if(start<0&&last&&last.width===width){map=last.map;start=-1}
+  else if(start<0&&anyHead)continue;
+  for(const cells of t.slice(Math.max(start,0))){
+   const h=headerMap(cells);if(h){map=h;last={map,width:cells.length};continue}
+   if(map){add(Object.fromEntries(Object.entries(map).map(([k,i])=>[k,cells[i]])));continue}
+   guessed=true;let c=cells.filter(Boolean);if(c.length>1&&/^\d+[.)]?$/.test(c[0]))c=c.slice(1);if(c.length===1)c=c[0].replace(/^\d+\s*[.)-]\s*/,"").split(";").map(s=>s.trim());
+   const keys=[[],["nom"],["nom","fil"],["nom","pos","pre"],["nom","pos","pre","fil"],["nom","pos","pre","sexe","fil"]][Math.min(c.length,5)];
+   add(Object.fromEntries(keys.map((k,i)=>[k,c[i]])));
+  }
+ }
+ return {list,guessed};
+}
 
 /* ---------- Clics ---------- */
 document.addEventListener("click",ev=>{
