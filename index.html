@@ -189,6 +189,17 @@ dialog{border:0;padding:0;margin:auto;color:var(--ink)}dialog::backdrop{backgrou
 .grid input{width:100%;min-width:100px;border:0;border-radius:0;padding:9px 8px;margin:0;background:transparent;font:inherit;color:var(--ink)}
 .grid .c-sexe input{min-width:52px}.grid .c-fil input{min-width:170px}
 .grid tr.new td{background:#fff3cc}
+.verif{background:var(--pale);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+.verif label{display:block;font-weight:600;font-size:.86rem;margin-bottom:8px}
+.verif>div:first-of-type{display:flex;gap:8px;flex-wrap:wrap}
+#vf input{box-sizing:border-box;flex:1 1 180px;width:auto;min-width:0;max-width:100%;margin:0;background:#fff;text-transform:uppercase}
+.vres{margin-top:12px;background:#fff;border-radius:12px;padding:12px 14px;border-left:5px solid var(--g);overflow-wrap:anywhere}
+.vres.no{border-left-color:#b3261e}
+.vres b{display:block}.vres dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0;font-size:.88rem}.vres dt{color:var(--mut)}.vres dd{margin:0;font-weight:600}
+.grid th input{color:#fff;font-weight:600;padding:2px 0;border-bottom:1px dashed #ffffff90}
+.grid th .del{background:none;border:0;color:#fff;cursor:pointer;font-size:1.1rem;padding:0 0 0 6px}
+.grid th>div{display:flex;align-items:center}
+.grid .c-id input{min-width:150px;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -296,6 +307,9 @@ dialog{border:0;padding:0;margin:auto;color:var(--ink)}dialog::backdrop{backgrou
 <dialog class="panel" id="ed" aria-label="Éditions et lauréats">
  <div class="ph"><svg class="i"><use href="#s-cap"/></svg><h2>Éditions &amp; lauréats</h2><button class="x" data-close aria-label="Fermer">×</button></div>
  <div class="pb">
+  <form id="vf" class="verif"><label for="vfId">Ancien candidat : vérifier un nom avec l’identifiant du brevet</label>
+   <div><input id="vfId" placeholder="Ex. GT-2026-7KQ4M" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn">Vérifier</button></div>
+   <div id="vfRes" role="status"></div></form>
   <input id="edQ" type="search" placeholder="Rechercher un étudiant par son nom…" aria-label="Rechercher un étudiant" style="margin-bottom:14px;background:#fff">
   <div class="tabs" id="edTabs"></div><div id="edBody"></div>
  </div>
@@ -448,14 +462,15 @@ function gallery(){
  $("#gal").innerHTML=e?photos(e.photos,`Les photos de ${e.name} arrivent bientôt.`):"";
 }
 const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
-const table=(rows,withEd,sx=rows.some(s=>s.sexe))=>`<div class="scroll"><table class="names"><thead><tr><th>#</th><th>Nom de l’étudiant</th>${sx?"<th>Sexe</th>":""}<th>Filière</th>${withEd?"<th>Édition</th>":""}</tr></thead><tbody>${rows.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td>${sx?`<td>${esc(s.sexe||"—")}</td>`:""}<td>${esc(s.fil||"—")}</td>${withEd?`<td>${esc(s.ed)}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
+const table=(rows,cols,withEd)=>`<div class="scroll"><table class="names"><thead><tr><th>#</th><th>Nom de l’étudiant</th>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}${withEd?"<th>Édition</th>":""}</tr></thead><tbody>${rows.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td>${cols.map(c=>`<td>${esc(s[c.key]||"—")}</td>`).join("")}${withEd?`<td>${esc(s.ed)}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
+const publicCols=e=>colsOf(e).filter(c=>!["id","nom","pos","pre"].includes(c.key)&&e.students.some(s=>s[c.key]));
 function editions(){
  eTab=Math.max(0,Math.min(eTab,D.editions.length-1));
  const q=norm($("#edQ").value.trim()),e=D.editions[eTab];
  $("#edTabs").classList.toggle("hide",!!q);
  $("#edTabs").innerHTML=tabsHTML(eTab,"data-etab");
- if(q){const r=D.editions.flatMap(e=>e.students.filter(s=>norm(s.name).includes(q)).map(s=>({...s,ed:e.name})));$("#edBody").innerHTML=r.length?table(r,true):'<p class="empty">Aucun étudiant trouvé avec ce nom.</p>';return}
- $("#edBody").innerHTML=e?`<h3>Photos</h3><div class="gal">${photos(e.photos,"Les photos arrivent bientôt.")}</div><h3>Étudiants (${e.students.length})</h3>${e.students.length?table(e.students):'<p class="empty">La liste des étudiants sera bientôt publiée.</p>'}`:'<p class="empty">Aucune édition.</p>';
+ if(q){const r=D.editions.flatMap(e=>e.students.filter(s=>norm(s.name).includes(q)).map(s=>({...s,ed:e.name})));$("#edBody").innerHTML=r.length?table(r,[{key:"fil",label:"Filière"}],true):'<p class="empty">Aucun étudiant trouvé avec ce nom.</p>';return}
+ $("#edBody").innerHTML=e?`<h3>Photos</h3><div class="gal">${photos(e.photos,"Les photos arrivent bientôt.")}</div><h3>Étudiants (${e.students.length})</h3>${e.students.length?table(e.students,publicCols(e)):'<p class="empty">La liste des étudiants sera bientôt publiée.</p>'}`:'<p class="empty">Aucune édition.</p>';
 }
 function join(name){if(name)$("#fil").value=name;$("#inscription").scrollIntoView({behavior:"smooth"})}
 
@@ -548,7 +563,7 @@ $("#aBody").addEventListener("submit",async ev=>{
 });
 async function action(act,i){
  const e=draft.editions[aEd];
- if(["addrow","delrow","cleargrid","undogrid","savegrid"].includes(act))return gridAction(act,i,e);
+ if(["addrow","delrow","cleargrid","undogrid","savegrid","addcol","delcol","gridcsv"].includes(act))return gridAction(act,i,e);
  if(act==="cancel"){editFil=-1;return adminDraw()}
  if(act==="editfil"){editFil=i;adminDraw();$("#aBody").scrollTop=0;return}
  if(act==="publish")return publish();
@@ -570,57 +585,95 @@ $("#aBody").addEventListener("change",async ev=>{
 });
 
 /* ---------- Tableau des étudiants et import de fichiers ---------- */
-const COLS=[["nom","Nom"],["pos","Postnom"],["pre","Prénom"],["sexe","Sexe"],["fil","Filière"]];
+const BASE=[["id","ID"],["nom","Nom"],["pos","Postnom"],["pre","Prénom"],["sexe","Sexe"],["fil","Filière"]].map(([key,label])=>({key,label}));
+const colsOf=e=>e.cols||BASE;
 const grids=new WeakMap(); /* tableau en cours de saisie, par édition */
 const fullName=r=>[r.nom,r.pos,r.pre].map(x=>String(x||"").trim()).filter(Boolean).join(" ");
-const toRow=s=>({nom:s.nom!==undefined?s.nom:s.name||"",pos:s.pos||"",pre:s.pre||"",sexe:s.sexe||"",fil:s.fil||""});
-const hasData=r=>COLS.some(([k])=>String(r[k]).trim());
-function gridOf(e){let g=grids.get(e);if(!g){g={rows:e.students.map(toRow),dirty:false,note:""};while(g.rows.length<3)g.rows.push(toRow({}));grids.set(e,g)}return g}
+const toRow=(s,cols)=>Object.fromEntries(cols.map(c=>[c.key,String((c.key==="nom"&&s.nom===undefined?s.name:s[c.key])||"")]));
+const hasData=(r,cols)=>cols.some(c=>String(r[c.key]||"").trim());
+const hkey=v=>norm(String(v||"")).replace(/[^a-z0-9]+/g," ").trim();
+/* ---------- Identifiants des candidats ---------- */
+const idKey=v=>String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function newId(e,used){
+ const abc="ABCDEFGHJKMNPQRSTUVWXYZ23456789",year=(e.name.match(/\d{4}/)||[new Date().getFullYear()])[0];let id;
+ do{id=`GT-${year}-`+[...crypto.getRandomValues(new Uint8Array(5))].map(n=>abc[n%abc.length]).join("")}while(used.has(idKey(id)));
+ return id;
+}
+$("#vf").addEventListener("submit",ev=>{
+ ev.preventDefault();const k=idKey($("#vfId").value);let found=null,ed=null;
+ for(const e of D.editions){const s=k&&e.students.find(s=>idKey(s.id)===k);if(s){found=s;ed=e;break}}
+ $("#vfRes").innerHTML=found?`<div class="vres"><b>✓ Identifiant trouvé dans la liste du centre</b><dl><dt>Nom</dt><dd>${esc(found.name)}</dd><dt>Édition</dt><dd>${esc(ed.name)}</dd>${publicCols(ed).filter(c=>found[c.key]).map(c=>`<dt>${esc(c.label)}</dt><dd>${esc(found[c.key])}</dd>`).join("")}<dt>ID</dt><dd>${esc(found.id)}</dd></dl><p class="help">Vérifiez que ce nom est bien celui inscrit sur le brevet.</p></div>`
+  :`<div class="vres no"><b>Aucun candidat avec cet identifiant</b>Vérifiez la saisie. Si elle est correcte, contactez le centre au ${esc(D.info.tel1)}.</div>`;
+});
+$("#vfId").addEventListener("input",()=>$("#vfRes").innerHTML="");
+/* ---------- Tableau des étudiants et import de fichiers ---------- */
+function gridOf(e){let g=grids.get(e);if(!g){const cols=colsOf(e).map(c=>({...c}));g={cols,rows:e.students.map(s=>toRow(s,cols)),dirty:false,note:""};
+ if(e.students.some(s=>!s.id)){g.dirty=true;g.note="Certains candidats n’ont pas encore d’identifiant : cliquez sur « Enregistrer le tableau » pour les créer."}
+ while(g.rows.length<3)g.rows.push(toRow({},cols));grids.set(e,g)}return g}
 function gridHTML(e){const g=gridOf(e);return `<div class="box"><b>Étudiants de l’édition (<span id="gCount">${g.rows.filter(fullName).length}</span>)</b>
-<p class="help">Importez un fichier Excel (.xlsx), Word (.docx), PDF ou CSV, ou écrivez dans le tableau (vous pouvez aussi y coller des cellules copiées depuis Excel). Vérifiez, puis cliquez sur « Enregistrer le tableau ». Ces informations seront publiques : publiez uniquement les noms des personnes d’accord.</p>
+<p class="help">Importez un fichier Excel (.xlsx), Word (.docx), PDF ou CSV, ou écrivez dans le tableau. L’ID de chaque candidat est créé à l’enregistrement (laissez la case vide). Touchez un en-tête pour le renommer. Tout sauf l’ID est affiché sur le site : n’ajoutez ni téléphone ni adresse.</p>
 <div class="row"><label class="btn light" style="margin:0">📂 Importer un fichier<input type="file" id="gFile" accept=".xlsx,.docx,.pdf,.csv" class="hide"></label>
-<div><label for="gDef">Filière si le fichier n’en indique pas</label><select id="gDef"><option value="">Aucune</option>${draft.filieres.map(f=>`<option>${esc(f.name)}</option>`).join("")}</select></div></div>
+${g.cols.some(c=>c.key==="fil")?`<div><label for="gDef">Filière si le fichier n’en indique pas</label><select id="gDef"><option value="">Aucune</option>${draft.filieres.map(f=>`<option>${esc(f.name)}</option>`).join("")}</select></div>`:""}</div>
 <p id="gMsg" role="status">${esc(g.note)}</p>
 <datalist id="gFils">${draft.filieres.map(f=>`<option value="${esc(f.name)}">`).join("")}</datalist>
-<div class="gridwrap"><table class="grid"><thead><tr><th>N°</th>${COLS.map(c=>`<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody>${g.rows.map((r,i)=>`<tr${r.isNew?' class="new"':""}><td>${i+1}</td>${COLS.map(([k,l])=>`<td class="c-${k}"><input data-r="${i}" data-c="${k}" value="${esc(r[k])}" aria-label="${l}, ligne ${i+1}"${k==="fil"?' list="gFils"':""}></td>`).join("")}<td><button type="button" class="mini red" data-act="delrow" data-i="${i}" aria-label="Supprimer la ligne ${i+1}">×</button></td></tr>`).join("")}</tbody></table></div>
-<div class="row" style="margin-top:12px"><button type="button" class="mini" data-act="addrow">+ Ajouter une ligne</button><button type="button" class="btn" data-act="savegrid">Enregistrer le tableau</button><button type="button" class="mini" data-act="undogrid">Annuler les changements</button><button type="button" class="mini red" data-act="cleargrid">Vider le tableau</button></div></div>`}
+<div class="gridwrap"><table class="grid"><thead><tr><th>N°</th>${g.cols.map((c,i)=>`<th><div><input data-h="${i}" value="${esc(c.label)}" aria-label="En-tête de la colonne ${i+1}">${c.key==="id"||c.key==="nom"?"":`<button type="button" class="del" data-act="delcol" data-i="${i}" aria-label="Supprimer la colonne ${esc(c.label)}">×</button>`}</div></th>`).join("")}<th></th></tr></thead><tbody>${g.rows.map((r,i)=>`<tr${r.isNew?' class="new"':""}><td>${i+1}</td>${g.cols.map(c=>`<td class="c-${c.key}"><input data-r="${i}" data-c="${c.key}" value="${esc(r[c.key])}" aria-label="${esc(c.label)}, ligne ${i+1}"${c.key==="fil"?' list="gFils"':c.key==="id"?' placeholder="automatique" autocapitalize="characters"':""}></td>`).join("")}<td><button type="button" class="mini red" data-act="delrow" data-i="${i}" aria-label="Supprimer la ligne ${i+1}">×</button></td></tr>`).join("")}</tbody></table></div>
+<div class="row" style="margin-top:12px"><button type="button" class="mini" data-act="addrow">+ Ajouter une ligne</button><button type="button" class="mini" data-act="addcol">+ Ajouter une colonne</button><button type="button" class="btn" data-act="savegrid">Enregistrer le tableau</button><button type="button" class="mini" data-act="gridcsv">⬇ Liste avec ID (Excel)</button><button type="button" class="mini" data-act="undogrid">Annuler les changements</button><button type="button" class="mini red" data-act="cleargrid">Vider le tableau</button></div></div>`}
 function touched(g,msg){g.dirty=true;g.note=msg||"Changements non enregistrés : cliquez sur « Enregistrer le tableau »."}
 async function gridAction(act,i,e){
- const g=gridOf(e);
- if(act==="addrow"){g.rows.push(toRow({}));adminDraw();const l=$(`[data-r="${g.rows.length-1}"][data-c="nom"]`);l.focus();return}
- if(act==="delrow"){if(hasData(g.rows[i])&&!confirm("Supprimer cette ligne ?"))return;g.rows.splice(i,1);touched(g);return adminDraw()}
- if(act==="cleargrid"){if(!confirm("Vider tout le tableau de cette édition ?"))return;g.rows=[toRow({})];touched(g);return adminDraw()}
+ const g=gridOf(e),fail=m=>{g.note="⚠ "+m;adminDraw()};
+ if(act==="addrow"){g.rows.push(toRow({},g.cols));adminDraw();$(`[data-r="${g.rows.length-1}"][data-c="nom"]`).focus();return}
+ if(act==="delrow"){if(hasData(g.rows[i],g.cols)&&!confirm(g.rows[i].id?"Supprimer ce candidat ? Son identifiant ne sera plus reconnu après publication.":"Supprimer cette ligne ?"))return;g.rows.splice(i,1);touched(g);return adminDraw()}
+ if(act==="cleargrid"){if(!confirm("Vider tout le tableau de cette édition ? Les identifiants seront perdus."))return;g.rows=[toRow({},g.cols)];touched(g);return adminDraw()}
  if(act==="undogrid"){if(g.dirty&&!confirm("Annuler les changements non enregistrés ?"))return;grids.delete(e);return adminDraw()}
- const kept=g.rows.filter(hasData),bad=kept.findIndex(r=>!fullName(r));
- if(bad>=0){g.note=`⚠ La ligne ${g.rows.indexOf(kept[bad])+1} n’a pas de nom : complétez-la ou supprimez-la.`;return adminDraw()}
- e.students=kept.map(r=>{const s={name:fullName(r)};for(const [k] of COLS)s[k]=String(r[k]).trim();return s});
- grids.delete(e);const msg=`${e.students.length} étudiant(s) enregistré(s)`;gridOf(e).note="✓ "+msg+". Cliquez sur « Publier le site » pour les mettre en ligne.";
+ if(act==="addcol"){
+  const label=(prompt("Nom de la nouvelle colonne (ex. Mention).\nElle sera visible sur le site.")||"").trim();if(!label)return;
+  if(g.cols.some(c=>hkey(c.label)===hkey(label)))return fail("Une colonne porte déjà ce nom.");
+  const old=BASE.find(c=>hkey(c.label)===hkey(label)&&!g.cols.some(x=>x.key===c.key));
+  const key=old?old.key:"c"+Date.now().toString(36);g.cols.push({key,label});g.rows.forEach(r=>r[key]=r[key]||"");touched(g);adminDraw();
+  $(".gridwrap").scrollLeft=1e6;return}
+ if(act==="delcol"){const c=g.cols[i];if(!confirm(`Supprimer la colonne « ${c.label} » et son contenu ?`))return;g.cols.splice(i,1);g.rows.forEach(r=>delete r[c.key]);touched(g);return adminDraw()}
+ if(act==="gridcsv"){
+  if(g.dirty||!e.students.length)return fail("Enregistrez d’abord le tableau (avec au moins un candidat), puis téléchargez la liste.");
+  const cell=v=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'},cols=colsOf(e);
+  return download(`candidats-${e.name.replace(/[^\p{L}\p{N}]+/gu,"-")}.csv`,"﻿"+[cols.map(c=>c.label),...e.students.map(s=>{const r=toRow(s,cols);return cols.map(c=>r[c.key])})].map(r=>r.map(cell).join(";")).join("\r\n"),"text/csv")}
+ /* Enregistrement */
+ const labels=g.cols.map(c=>hkey(c.label));
+ if(g.cols.some(c=>!c.label.trim())||new Set(labels).size!==labels.length)return fail("Chaque colonne doit avoir un en-tête différent.");
+ const kept=g.rows.filter(r=>hasData(r,g.cols)),line=r=>g.rows.indexOf(r)+1,bad=kept.find(r=>!fullName(r));
+ if(bad)return fail(`La ligne ${line(bad)} n’a pas de nom : complétez-la ou supprimez-la.`);
+ const used=new Set(draft.editions.filter(x=>x!==e).flatMap(x=>x.students.map(s=>idKey(s.id))).filter(Boolean));
+ for(const r of kept){const k=idKey(r.id);if(!k)continue;if(used.has(k))return fail(`Ligne ${line(r)} : l’identifiant « ${r.id} » est déjà utilisé.`);used.add(k)}
+ for(const r of kept){if(!idKey(r.id)){r.id=newId(e,used);used.add(idKey(r.id))}}
+ e.cols=g.cols.map(c=>({key:c.key,label:c.label.trim()}));
+ e.students=kept.map(r=>{const s={name:fullName(r)};for(const c of e.cols)s[c.key]=String(r[c.key]||"").trim();s.id=s.id.toUpperCase();return s});
+ grids.delete(e);const msg=`${e.students.length} étudiant(s) enregistré(s)`;gridOf(e).note=`✓ ${msg}, avec leur identifiant. Cliquez sur « Publier le site » avant d’imprimer les brevets.`;
  await save(msg);adminDraw();
 }
 $("#aBody").addEventListener("input",ev=>{
- const {r,c}=ev.target.dataset;if(c===undefined)return;
- const g=gridOf(draft.editions[aEd]);g.rows[r][c]=ev.target.value;touched(g);
+ const {r,c,h}=ev.target.dataset;if(c===undefined&&h===undefined)return;
+ const g=gridOf(draft.editions[aEd]);if(h!==undefined)g.cols[h].label=ev.target.value;else g.rows[r][c]=ev.target.value;touched(g);
  $("#gMsg").textContent=g.note;$("#gCount").textContent=g.rows.filter(fullName).length;
 });
 /* Collage d'un bloc de cellules copié depuis Excel */
 $("#aBody").addEventListener("paste",ev=>{
  const {r,c}=ev.target.dataset;if(c===undefined)return;
  const text=ev.clipboardData.getData("text/plain").replace(/\r/g,"").replace(/\n+$/,"");if(!/[\t\n]/.test(text))return;
- ev.preventDefault();const g=gridOf(draft.editions[aEd]),first=COLS.findIndex(x=>x[0]===c);
- text.split("\n").forEach((line,y)=>{const i=+r+y;while(g.rows.length<=i)g.rows.push(toRow({}));line.split("\t").forEach((v,x)=>{const col=COLS[first+x];if(col)g.rows[i][col[0]]=v.trim()})});
+ ev.preventDefault();const g=gridOf(draft.editions[aEd]),first=g.cols.findIndex(x=>x.key===c);
+ text.split("\n").forEach((line,y)=>{const i=+r+y;while(g.rows.length<=i)g.rows.push(toRow({},g.cols));line.split("\t").forEach((v,x)=>{const col=g.cols[first+x];if(col)g.rows[i][col.key]=v.trim()})});
  touched(g);adminDraw();
 });
 $("#aBody").addEventListener("change",async ev=>{
  if(ev.target.id!=="gFile")return;
- const file=ev.target.files[0],e=draft.editions[aEd],def=$("#gDef").value;if(!file)return;
+ const file=ev.target.files[0],e=draft.editions[aEd],def=$("#gDef")?$("#gDef").value:"";if(!file)return;
  const g=gridOf(e);$("#gMsg").textContent="Lecture du fichier…";ev.target.disabled=true;
  try{
-  const {list,guessed}=toStudents(await readTables(file),def);
+  impCols=g.cols;const tables=await readTables(file);impCols=g.cols;
+  const {list,guessed,ignored}=toStudents(tables,def);
   if(!list.length)throw new ImportError("Aucun nom trouvé dans ce fichier. S’il s’agit d’un PDF scanné (une photo), utilisez le fichier Excel ou Word d’origine.");
-  const id=r=>norm(fullName(r)+"|"+r.fil),seen=new Set(g.rows.filter(fullName).map(id));let dup=0;
-  g.rows=g.rows.filter(hasData);g.rows.forEach(r=>delete r.isNew);
-  for(const r of list){if(seen.has(id(r))){dup++;continue}seen.add(id(r));g.rows.push({...r,isNew:true})}
-  touched(g,`${list.length-dup} ligne(s) importée(s)${dup?`, ${dup} doublon(s) ignoré(s)`:""}. ${guessed?"⚠ Aucun en-tête reconnu : contrôlez bien les colonnes. ":""}Vérifiez puis cliquez sur « Enregistrer le tableau ».`);
+  const who=r=>norm(fullName(r)+"|"+(r.fil||"")),named=g.rows.filter(fullName),names=new Set(named.map(who)),ids=new Set(named.map(r=>idKey(r.id)).filter(Boolean));let dup=0;
+  g.rows=g.rows.filter(r=>hasData(r,g.cols));g.rows.forEach(r=>delete r.isNew);
+  for(const r of list){const k=idKey(r.id);if(k?ids.has(k):names.has(who(r))){dup++;continue}if(k)ids.add(k);names.add(who(r));g.rows.push({...r,isNew:true})}
+  touched(g,`${list.length-dup} ligne(s) importée(s)${dup?`, ${dup} doublon(s) ignoré(s)`:""}. ${ignored.length?`Colonnes non importées : ${ignored.join(", ")} (ajoutez une colonne du même nom pour les reprendre). `:""}${guessed?"⚠ Aucun en-tête reconnu : contrôlez bien les colonnes. ":""}Vérifiez puis cliquez sur « Enregistrer le tableau ».`);
  }catch(err){g.note="⚠ "+(err instanceof ImportError?err.message:"Ce fichier n’a pas pu être lu. Vérifiez qu’il s’ouvre normalement et qu’il n’est pas protégé par un mot de passe.")}
  if(draft.editions[aEd]===e&&aTab==="ed")adminDraw();
 });
@@ -711,39 +764,46 @@ async function readPdf(buf){
  }
  return out;
 }
-/* Reconnaît la ligne d'en-têtes et la colonne de chaque information */
+/* Reconnaît la ligne d’en-têtes et la colonne de chaque information */
+let impCols=BASE;
 function headerMap(cells){
  const m={};let alone=false;
- cells.forEach((c,i)=>{const k=norm(String(c||"")).replace(/[^a-z]+/g," ").trim();if(!k||k.length>45||/\d/.test(c))return;
-  const post=/post ?noms?/.test(k),pre=/prenoms?/.test(k),nom=/\bnoms?\b/.test(k.replace(/post ?noms?|prenoms?/g,""));let f;
-  if((nom&&(post||pre))||/noms? complets?|identite|etudiante?s?\b|candidate?s?\b|apprenante?s?\b|laureate?s?\b/.test(k))f="nom";
-  else if(post)f="pos";else if(pre)f="pre";else if(/^noms?( de famille)?$/.test(k))f="nom";
-  else if(/^(sexe|genre|s)$/.test(k))f="sexe";else if(/filiere|option|section|formation|departement/.test(k))f="fil";
+ cells.forEach((c,i)=>{const k=hkey(c);if(!k||k.length>45)return;
+  const own=impCols.find(col=>hkey(col.label)===k);let f=own&&own.key;
+  if(!f){if(/\d/.test(k))return;
+   const post=/post ?noms?/.test(k),pre=/prenoms?/.test(k),nom=/\bnoms?\b/.test(k.replace(/post ?noms?|prenoms?/g,""));
+   if(/^(id|identifiant|matricule|id candidat|id brevet|(n|no|numero)( du| de)? brevet)$/.test(k))f="id";
+   else if((nom&&(post||pre))||/noms? complets?|identite|etudiante?s?\b|candidate?s?\b|apprenante?s?\b|laureate?s?\b/.test(k))f="nom";
+   else if(post)f="pos";else if(pre)f="pre";else if(/^noms?( de famille)?$/.test(k))f="nom";
+   else if(/^(sexe|genre|s)$/.test(k))f="sexe";else if(/filiere|option|section|formation|departement/.test(k))f="fil";
+   if(!impCols.some(col=>col.key===f))return}
   if(f==="nom"&&/^(n )?(noms?|noms? complets?|nom de l etudiant|etudiants?|candidats?|laureats?)$/.test(k))alone=true;
-  if(f&&!(f in m))m[f]=i});
+  if(!(f in m))m[f]=i});
  return "nom" in m&&(alone||Object.keys(m).length>1)?m:null;
 }
 function toStudents(tables,def){
- const list=[];let guessed=false,last=null;
+ const list=[],ignored=new Set();let guessed=false,last=null;
  const clean=t=>t.map(r=>r.map(c=>String(c??"").replace(/\s+/g," ").trim())).filter(r=>r.some(Boolean));
- const all=tables.map(clean),anyHead=all.some(t=>t.some(headerMap));
- const add=r=>{const s=toRow({});for(const k in r)s[k]=r[k]||"";
+ const all=tables.map(clean),anyHead=all.some(t=>t.some(headerMap)),has=k=>impCols.some(c=>c.key===k);
+ const add=r=>{const s=toRow({},impCols);for(const k in s)s[k]=r[k]||"";
   if(!/\p{L}{2}/u.test(fullName(s))||/^(page\b|fait [àa]\b|total\b|le directeur|la direction|signature)/i.test(fullName(s)))return;
-  s.sexe=/^f/i.test(s.sexe)?"F":/^[mh]/i.test(s.sexe)?"M":"";s.fil=s.fil||def;if(list.length<3000)list.push(s)};
+  if(has("sexe"))s.sexe=/^f/i.test(s.sexe)?"F":/^[mh]/i.test(s.sexe)?"M":"";
+  if(has("fil"))s.fil=s.fil||def;s.id=s.id.toUpperCase();if(list.length<3000)list.push(s)};
  for(const t of all){
   let start=t.findIndex(headerMap),map=null;
   const width=Math.max(0,...t.map(r=>r.length));
-  if(start<0&&last&&last.width===width){map=last.map;start=-1}
+  if(start<0&&last&&last.width===width)map=last.map;
   else if(start<0&&anyHead)continue;
   for(const cells of t.slice(Math.max(start,0))){
-   const h=headerMap(cells);if(h){map=h;last={map,width:cells.length};continue}
+   const h=headerMap(cells);
+   if(h){map=h;last={map,width:cells.length};const taken=Object.values(h);cells.forEach((c,i)=>{if(c&&!taken.includes(i)&&!/^(n|no|numero|)$/.test(hkey(c)))ignored.add(c)});continue}
    if(map){add(Object.fromEntries(Object.entries(map).map(([k,i])=>[k,cells[i]])));continue}
    guessed=true;let c=cells.filter(Boolean);if(c.length>1&&/^\d+[.)]?$/.test(c[0]))c=c.slice(1);if(c.length===1)c=c[0].replace(/^\d+\s*[.)-]\s*/,"").split(";").map(s=>s.trim());
    const keys=[[],["nom"],["nom","fil"],["nom","pos","pre"],["nom","pos","pre","fil"],["nom","pos","pre","sexe","fil"]][Math.min(c.length,5)];
    add(Object.fromEntries(keys.map((k,i)=>[k,c[i]])));
   }
  }
- return {list,guessed};
+ return {list,guessed,ignored:[...ignored].slice(0,8)};
 }
 
 /* ---------- Clics ---------- */
@@ -751,7 +811,7 @@ document.addEventListener("click",ev=>{
  const t=ev.target.closest("button,a,img,dialog");if(!t)return;const d=t.dataset;
  if(t.id==="burger")return $("#menu").classList.toggle("open");
  if(t.closest("#menu"))$("#menu").classList.remove("open");
- if(d.open==="editions"){$("#edQ").value="";editions();$("#ed").showModal()}
+ if(d.open==="editions"){$("#edQ").value="";$("#vf").reset();$("#vfRes").innerHTML="";editions();$("#ed").showModal()}
  if(d.open==="admin")openAdmin();
  if("close" in d)t.closest("dialog").close();
  if(t.closest("#lb"))$("#lb").close();
